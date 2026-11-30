@@ -1,58 +1,44 @@
 #!/usr/bin/env bash
 
-echo "[INFO  ] Git backup started"
+set -Eeuo pipefail
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3'
 
-check_result() {
-    if [ $? -eq 0 ]; then
-        echo "[OK    ] $1"
-    else
-        echo "[FAILED] $1"
-    fi
-}
+trap 'rc=$?; echo "[FAILED] line $LINENO (exit $rc)" >&2; exit "$rc"' ERR
+
+log_dir="$HOME/Library/Logs/git-backup"
+mkdir -p "$log_dir"
+exec >> "$log_dir/backup.log" 2>&1
+
+echo "[INFO  ] $(date '+%Y-%m-%d %H:%M:%S %z') Git backup started"
 
 gacp() {
     local repo_name=$1
+    local repo_dir=$2
+    local diff_status
 
+    echo "[INFO  ] Processing $repo_name"
+    cd "$repo_dir"
     git -c user.name="Backup Bot" -c user.email="pi@pis.ka" add .
-    check_result "git add $repo_name"
+    echo "[OK    ] git add $repo_name"
 
-     if git diff --cached --quiet; then
+    if git diff --cached --quiet; then
         echo "[INFO  ] No changes to commit in $repo_name"
     else
+        diff_status=$?
+        if [ "$diff_status" -ne 1 ]; then
+            echo "[FAILED] git diff $repo_name (exit $diff_status)" >&2
+            exit "$diff_status"
+        fi
         git -c user.name="Backup Bot" -c user.email="pi@pis.ka" commit -m "quick update"
-        check_result "git commit $repo_name"
+        echo "[OK    ] git commit $repo_name"
     fi
 
     git push
-    check_result "git push $repo_name"
+    echo "[OK    ] git push $repo_name"
 }
 
-# ================ DOTS
+gacp "dotfiles" "/Users/serr/projects/dotfiles/"
+gacp "MADO" "/Users/serr/projects/documents/MADO/"
 
-echo ""
-echo ""
-
-echo "[INFO  ] Processing dotfiles"
-cd /Users/serr/projects/dotfiles/ || { echo "  [FAILED] Cannot enter dotfiles directory"; exit 1; }
-
-gacp "dotfiles"
-
-echo ""
-echo ""
-
-# ================ MADO
-
-echo ""
-echo ""
-
-echo "[INFO  ] Processing MADO"
-cd /Users/serr/projects/documents/MADO/ || { echo "  [FAILED] Cannot enter MADO directory"; exit 1; }
-
-gacp "MADO"
-
-echo ""
-echo ""
-
-#
-
-echo "[INFO  ] Git backup finished"
+echo "[INFO  ] $(date '+%Y-%m-%d %H:%M:%S %z') Git backup finished"

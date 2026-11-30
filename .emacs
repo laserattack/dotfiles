@@ -110,15 +110,25 @@
 (setq display-line-numbers-type 'relative)
 (global-display-line-numbers-mode)
 
-;; adding ansi sequence support to some buffers
-;; https://stackoverflow.com/questions/13397737/ansi-coloring-in-compilation-mode
-(ignore-errors
-  (defun my/colorize-compilation-buffer ()
-    (when (eq major-mode 'compilation-mode)
-      (ansi-color-apply-on-region compilation-filter-start (point-max))))
+;; Carriage motion can move output before compilation-filter-start.
+;; Keep a marker so ANSI sequences on rewritten progress lines are processed.
+(defvar-local my/compilation-output-end nil)
 
-  (add-hook 'compilation-filter-hook 'my/colorize-compilation-buffer)
-  (setq magit-process-apply-ansi-colors 'filter))
+(defun my/ansi-color-compilation-filter ()
+  "Handle ANSI output even when carriage motion rewrites earlier text."
+  (let ((compilation-filter-start
+         (min compilation-filter-start
+              (if (and (markerp my/compilation-output-end)
+                       (marker-buffer my/compilation-output-end))
+                  (marker-position my/compilation-output-end)
+                compilation-filter-start))))
+    (ansi-color-compilation-filter)
+    (setq my/compilation-output-end (copy-marker (point)))))
+
+(setq ansi-color-for-compilation-mode t)
+(add-hook 'compilation-filter-hook #'my/ansi-color-compilation-filter)
+
+(setq magit-process-apply-ansi-colors 'filter)
 
 ;; Move +/- indicators to the fringe for cleaner diffs
 (setq diff-font-lock-prettify t)

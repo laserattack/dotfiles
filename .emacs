@@ -146,6 +146,10 @@
       auto-save-default nil
       create-lockfiles nil)
 
+;; enable auto save original files
+(setq auto-save-visited-interval 5)
+(auto-save-visited-mode 1)
+
 ;; disable emacs hello-screen on startup
 (setq inhibit-startup-screen t)
 

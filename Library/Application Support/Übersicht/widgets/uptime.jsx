@@ -10,7 +10,7 @@ fi
 `;
 
 export const className = `
-  top: 106px;
+  top: 86px;
   left: 16px;
   width: 270px;
   color: #fff;

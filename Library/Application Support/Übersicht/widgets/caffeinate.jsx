@@ -11,7 +11,7 @@ esac
 `;
 
 export const className = `
-  top: 177px;
+  top: 157px;
   left: 16px;
   width: 270px;
   color: #fff;

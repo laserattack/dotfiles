@@ -20,7 +20,8 @@ if [ -f "$STAMP" ]; then
         LAST_DAY=$(TZ=UTC date -j -f "%Y-%m-%d %H:%M:%S" "$LAST_DATE 00:00:00" +%s)
         NOW_DAY=$(TZ=UTC date -j -f "%Y-%m-%d %H:%M:%S" "$NOW_DATE 00:00:00" +%s)
         DAYS=$(( (NOW_DAY - LAST_DAY) / 86400 ))
-        echo "BREW|$DAYS|OK"
+        MINUTES=$(( (NOW - LAST) / 60 ))
+        echo "BREW|$DAYS|OK|$MINUTES"
       else
         echo "BREW|0|UNKNOWN"
       fi
@@ -55,9 +56,17 @@ const statusDot = (color) => ({
   boxShadow: `0 0 8px ${color}44`,
 });
 
-const HomebrewRow = ({ days, status }) => {
+const HomebrewRow = ({ days, status, totalMinutes }) => {
   const known = status === "OK";
   const count = Number(days);
+  const elapsedDays = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor(totalMinutes / 60) % 24;
+  const minutes = totalMinutes % 60;
+  const duration = elapsedDays > 0
+    ? `${elapsedDays}d ${hours}h ${minutes}m`
+    : hours > 0
+      ? `${hours}h ${minutes}m`
+      : `${minutes}m`;
 
   const color = !known
     ? colors.muted
@@ -66,16 +75,6 @@ const HomebrewRow = ({ days, status }) => {
       : count <= 20
         ? colors.yellow
         : colors.red;
-
-  const label = !known
-    ? status === "NEVER"
-      ? "No upgrade recorded"
-      : "Upgrade date unknown"
-    : count === 0
-      ? "Upgraded today"
-      : count === 1
-        ? "Upgraded 1 day ago"
-        : `Upgraded ${count} days ago`;
 
   return (
     <div
@@ -87,26 +86,7 @@ const HomebrewRow = ({ days, status }) => {
     >
       <span style={statusDot(color)} />
 
-      <div style={{ flex: 1 }}>
-        <div
-          style={{
-            fontSize: 16,
-            fontWeight: 500,
-          }}
-        >
-          Homebrew
-        </div>
-
-        <div
-          style={{
-            fontSize: 14,
-            color: colors.muted,
-            marginTop: 3,
-          }}
-        >
-          {label}
-        </div>
-      </div>
+      <div style={{ flex: 1, fontSize: 16, fontWeight: 500 }}>Homebrew</div>
 
       <span
         style={{
@@ -115,7 +95,7 @@ const HomebrewRow = ({ days, status }) => {
           color,
         }}
       >
-        {known ? `${count}d` : "N/A"}
+        {known ? duration : "N/A"}
       </span>
     </div>
   );
@@ -124,7 +104,7 @@ const HomebrewRow = ({ days, status }) => {
 export const render = ({ output, error }) => {
   const brewLine = (output || "").trim().split("\n")
     .find(line => line.startsWith("BREW|"));
-  const [, days, status] = !error && brewLine
+  const [, days, status, totalMinutes] = !error && brewLine
     ? brewLine.split("|")
     : ["BREW", "0", "UNKNOWN"];
 
@@ -137,7 +117,7 @@ export const render = ({ output, error }) => {
         boxSizing: "border-box",
       }}
     >
-      <HomebrewRow days={days} status={status} />
+      <HomebrewRow days={days} status={status} totalMinutes={Number(totalMinutes)} />
     </div>
   );
 };
